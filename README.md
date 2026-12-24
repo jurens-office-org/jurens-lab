@@ -18,7 +18,7 @@
 | Історія: хто і що змінив | можна з'ясувати й повернути |
 | Рахунок і рядок виписки зіставляються | видно гроші, а не лише завдання |
 
-Останній результат: [ispyt/erpnext/results.json](ispyt/erpnext/results.json).
+Останній результат, ERPNext 16.64: [ispyt/erpnext/results.json](ispyt/erpnext/results.json), [запуск на GitHub](https://github.com/jurens-office-org/jurens-lab/actions/runs/51563689827).
 
 ## Як повторити
 
