@@ -1,0 +1,29 @@
+name: Іспит ERPNext
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ispyt-erpnext
+jobs:
+  ispyt:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: ispyt/erpnext
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Запустити систему
+        run: docker compose up -d --wait --wait-timeout 900
+      - name: Скласти іспит
+        run: python3 ispyt.py | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Журнал, якщо не вдалося
+        if: failure()
+        run: docker compose logs --tail 80
+      - uses: actions/upload-artifact@v4
+        with:
+          name: results-erpnext
+          path: ispyt/erpnext/results.json

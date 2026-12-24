@@ -1,0 +1,30 @@
+# Одноразова ERPNext для іспиту: без постійного сховища й секретів.
+x-e: &e
+  image: frappe/erpnext:v16.64.0
+  volumes: [sites:/home/frappe/frappe-bench/sites, logs:/home/frappe/frappe-bench/logs]
+services:
+  db:
+    image: mariadb:11.8
+    command: [--character-set-server=utf8mb4, --collation-server=utf8mb4_unicode_ci, --skip-character-set-client-handshake]
+    environment: { MARIADB_ROOT_PASSWORD: lab }
+    healthcheck: { test: [CMD, healthcheck.sh, --connect, --innodb_initialized], interval: 2s, retries: 40 }
+  rc: { image: redis:7-alpine }
+  rq: { image: redis:7-alpine }
+  init:
+    <<: *e
+    depends_on: { db: { condition: service_healthy } }
+    entrypoint: [bash, -c]
+    command:
+      - >
+        ls -1 apps > sites/apps.txt; bench set-config -g db_host db; bench set-config -gp db_port 3306; bench set-config -g redis_cache redis://rc:6379; bench set-config -g redis_queue redis://rq:6379; bench set-config -g redis_socketio redis://rq:6379; bench set-config -gp socketio_port 9000;
+        time bench new-site --mariadb-user-host-login-scope='%' --admin-password=lab --db-root-username=root --db-root-password=lab --install-app erpnext --set-default lab
+  backend: { <<: *e, depends_on: { init: { condition: service_completed_successfully } } }
+  worker: { <<: *e, depends_on: { init: { condition: service_completed_successfully } }, command: [bench, worker, --queue, "long,default,short"] }
+  frontend:
+    <<: *e
+    healthcheck: { test: [CMD, curl, -fs, 'http://127.0.0.1:8080/api/method/ping'], interval: 5s, retries: 60 }
+    depends_on: { backend: { condition: service_started } }
+    command: [nginx-entrypoint.sh]
+    environment: { BACKEND: "backend:8000", SOCKETIO: "backend:9000", FRAPPE_SITE_NAME_HEADER: lab, UPSTREAM_REAL_IP_ADDRESS: 127.0.0.1, UPSTREAM_REAL_IP_HEADER: X-Forwarded-For, UPSTREAM_REAL_IP_RECURSIVE: "off", PROXY_READ_TIMEOUT: "120", CLIENT_MAX_BODY_SIZE: 50m }
+    ports: ["8080:8080"]
+volumes: { sites: {}, logs: {} }
